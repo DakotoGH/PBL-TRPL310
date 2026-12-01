@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../auth/auth_service.dart';
+import '../../../shared/widgets/app_brand_header.dart';
 import '../../../shared/widgets/app_bottom_navigation.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -23,13 +24,25 @@ class _ProfilePageState extends State<ProfilePage> {
 
   bool _isSigningOut = false;
 
+  User? get _user => FirebaseAuth.instance.currentUser;
+
+  bool get _isGuest => _user == null || _user!.isAnonymous;
+
   String get _displayName {
-    final user = FirebaseAuth.instance.currentUser;
-    final name = user?.displayName?.trim();
+    if (_isGuest) return 'Pengunjung Tamu';
+
+    final name = _user?.displayName?.trim();
     if (name != null && name.isNotEmpty) return name;
-    final emailName = user?.email?.split('@').first;
+
+    final emailName = _user?.email?.split('@').first.trim();
     if (emailName != null && emailName.isNotEmpty) return emailName;
-    return 'Nama Anda';
+
+    return 'Pengguna V-EduMatch';
+  }
+
+  String get _accountDescription {
+    if (_isGuest) return 'Jelajahi tanpa akun';
+    return _user?.email ?? 'Akun V-EduMatch';
   }
 
   void _showMessage(String message) {
@@ -42,12 +55,12 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Future<void> _signOut() async {
+  Future<void> _leaveProfile() async {
     setState(() => _isSigningOut = true);
     try {
       await AuthService.signOut();
       if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+      Navigator.pushNamedAndRemoveUntil(context, '/welcome', (route) => false);
     } catch (_) {
       if (mounted) _showMessage('Tidak bisa keluar. Coba lagi.');
     } finally {
@@ -64,7 +77,7 @@ class _ProfilePageState extends State<ProfilePage> {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 7, 16, 16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 520),
@@ -72,41 +85,26 @@ class _ProfilePageState extends State<ProfilePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _topBar(),
-                        const SizedBox(height: 13),
+                        const SizedBox(height: 18),
                         _profileSummary(),
-                        const SizedBox(height: 12),
-                        _submitWorkButton(),
-                        const SizedBox(height: 17),
+                        const SizedBox(height: 14),
+                        _primaryButton(),
+                        const SizedBox(height: 24),
                         _sectionHeading(),
-                        const SizedBox(height: 8),
-                        _workCard(
-                          category: 'Mobile App',
-                          status: 'Tayang',
-                          title:
-                              'HealthPulse: Aplikasi Pantau Kebugaran Kampus',
-                          description: 'Integrasi sensor detak jantung dan pelacak aktivitas fisik untuk civitas akademika Polibatam.',
-                          activity: 'Update 3 hari lalu',
-                        ),
-                        const SizedBox(height: 9),
-                        _workCard(
-                          category: 'AI & Data',
-                          status: 'Menunggu Persetujuan',
-                          title: 'EduBot AI: Tutor Matematika Interaktif Mahasiswa',
-                          description: 'Sistem asisten pembelajaran kalkulus berbasis LLM terkurasi untuk kurikulum kampus.',
-                          activity: 'Diajukan kemarin',
-                        ),
-                        const SizedBox(height: 15),
+                        const SizedBox(height: 10),
+                        _worksEmptyState(),
+                        const SizedBox(height: 24),
                         const Text(
                           'Lainnya',
                           style: TextStyle(
                             color: _ink,
-                            fontSize: 13,
+                            fontSize: 18,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(height: 7),
+                        const SizedBox(height: 10),
                         _otherOptions(),
-                        const SizedBox(height: 11),
+                        const SizedBox(height: 16),
                         _signOutButton(),
                       ],
                     ),
@@ -122,89 +120,30 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _topBar() {
-    return Row(
-      children: [
-        Container(
-          width: 22,
-          height: 22,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: _navy,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: const Text(
-            'V',
-            style: TextStyle(
-              color: _gold,
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'V-EDUMATCH',
-              style: TextStyle(
-                color: Color(0xFF9A6500),
-                fontSize: 7,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(
-              'Profil',
-              style: TextStyle(
-                color: _ink,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        const Spacer(),
-        Container(
-          width: 28,
-          height: 28,
-          decoration: const BoxDecoration(color: _pale, shape: BoxShape.circle),
-          child: const Icon(Icons.person_rounded, color: _muted, size: 17),
-        ),
-      ],
-    );
+    return const AppBrandHeader(sectionLabel: 'Profil');
   }
 
   Widget _profileSummary() {
     return Container(
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(13),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x080F2340),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+      padding: const EdgeInsets.all(16),
+      decoration: _cardDecoration(),
       child: Column(
         children: [
           Row(
             children: [
               CircleAvatar(
-                radius: 20,
+                radius: 27,
                 backgroundColor: const Color(0xFFDDE8FF),
                 child: Text(
-                  _displayName.isEmpty ? '?' : _displayName[0].toUpperCase(),
+                  _displayName[0].toUpperCase(),
                   style: const TextStyle(
                     color: _ink,
                     fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                    fontSize: 20,
                   ),
                 ),
               ),
-              const SizedBox(width: 9),
+              const SizedBox(width: 13),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -215,34 +154,35 @@ class _ProfilePageState extends State<ProfilePage> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: _ink,
-                        fontSize: 11,
+                        fontSize: 17,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const Text(
-                      'Teknik Rekayasa Perangkat Lunak',
+                    const SizedBox(height: 4),
+                    Text(
+                      _accountDescription,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: _muted, fontSize: 8),
+                      style: const TextStyle(color: _muted, fontSize: 13),
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 16),
           const Row(
             children: [
               Expanded(
-                child: _ProfileStatistic(value: '2', label: 'Karya'),
+                child: _ProfileStatistic(value: '—', label: 'Karya'),
               ),
-              SizedBox(width: 6),
+              SizedBox(width: 8),
               Expanded(
-                child: _ProfileStatistic(value: '0', label: 'Suka'),
+                child: _ProfileStatistic(value: '—', label: 'Suka'),
               ),
-              SizedBox(width: 6),
+              SizedBox(width: 8),
               Expanded(
-                child: _ProfileStatistic(value: '0', label: 'Disimpan'),
+                child: _ProfileStatistic(value: '—', label: 'Disimpan'),
               ),
             ],
           ),
@@ -251,22 +191,46 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _submitWorkButton() {
+  Widget _primaryButton() {
+    if (_isGuest) {
+      return SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: ElevatedButton.icon(
+          onPressed: () => Navigator.pushNamed(context, '/login'),
+          icon: const Icon(Icons.login_rounded, size: 20),
+          label: const Text('Masuk untuk Mengelola Profil'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _navy,
+            foregroundColor: Colors.white,
+            elevation: 1,
+            textStyle: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+      );
+    }
+
     return SizedBox(
       width: double.infinity,
-      height: 40,
+      height: 52,
       child: ElevatedButton.icon(
         onPressed: () => _showMessage('Form pengajuan karya segera tersedia.'),
-        icon: const Icon(Icons.add_circle_outline, color: _gold, size: 14),
-        label: const Text(
-          'Ajukan Karya Baru',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
-        ),
+        icon: const Icon(Icons.add_circle_outline, color: _gold, size: 20),
+        label: const Text('Ajukan Karya Baru'),
         style: ElevatedButton.styleFrom(
           backgroundColor: _navy,
           foregroundColor: Colors.white,
           elevation: 1,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       ),
     );
@@ -279,29 +243,16 @@ class _ProfilePageState extends State<ProfilePage> {
           'Karya Saya',
           style: TextStyle(
             color: _ink,
-            fontSize: 12,
+            fontSize: 18,
             fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(width: 5),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-          decoration: const BoxDecoration(color: _pale, shape: BoxShape.circle),
-          child: const Text(
-            '2',
-            style: TextStyle(
-              color: _muted,
-              fontSize: 7,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
         const Spacer(),
-        const Text(
-          'Virtual Expo',
-          style: TextStyle(
+        Text(
+          _isGuest ? 'Mode tamu' : 'Virtual Expo',
+          style: const TextStyle(
             color: Color(0xFF9A6500),
-            fontSize: 8,
+            fontSize: 12,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -309,225 +260,100 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _workCard({
-    required String category,
-    required String status,
-    required String title,
-    required String description,
-    required String activity,
-  }) {
-    final isLive = status == 'Tayang';
+  Widget _worksEmptyState() {
+    final title = _isGuest
+        ? 'Masuk untuk melihat karya pribadi'
+        : 'Karya pribadi belum dapat ditampilkan';
+    final description = _isGuest
+        ? 'Karya dan aktivitas akun akan tersedia setelah kamu masuk.'
+        : 'Data karya belum terhubung dengan identitas akun di database.';
+
     return Container(
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(13),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x080F2340),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+      decoration: _cardDecoration(),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              _smallTag(category, background: _pale, foreground: _ink),
-              const SizedBox(width: 4),
-              _smallTag(
-                status,
-                background: isLive
-                    ? const Color(0xFFFFF0D5)
-                    : const Color(0xFFFFE8C2),
-                foreground: const Color(0xFF9A6500),
-                icon: isLive ? null : Icons.hourglass_top_rounded,
-              ),
-              const Spacer(),
-              _squareAction(
-                icon: Icons.edit_outlined,
-                label: 'Ubah karya',
-                onTap: () => _showMessage('Fitur ubah karya segera tersedia.'),
-              ),
-              const SizedBox(width: 4),
-              _squareAction(
-                icon: Icons.delete_outline_rounded,
-                label: 'Hapus karya',
-                foreground: _red,
-                onTap: () => _showMessage('Fitur hapus karya segera tersedia.'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Text(
-            title,
-            style: const TextStyle(
-              color: _ink,
-              fontSize: 10,
-              height: 1.25,
-              fontWeight: FontWeight.w800,
+          Container(
+            width: 58,
+            height: 58,
+            decoration: const BoxDecoration(
+              color: _pale,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.work_outline_rounded,
+              color: _muted,
+              size: 30,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 12),
           Text(
-            description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: _muted, fontSize: 8, height: 1.35),
-          ),
-          const SizedBox(height: 7),
-          Row(
-            children: [
-              const Icon(Icons.favorite_border_rounded, color: _gold, size: 10),
-              const SizedBox(width: 3),
-              const Text(
-                '0 suka',
-                style: TextStyle(color: _muted, fontSize: 7),
-              ),
-              const SizedBox(width: 9),
-              const Icon(Icons.visibility_outlined, color: _muted, size: 10),
-              const SizedBox(width: 3),
-              Text(
-                isLive ? '0 dilihat' : 'Dalam tinjauan',
-                style: const TextStyle(color: _muted, fontSize: 7),
-              ),
-              const Spacer(),
-              Text(
-                activity,
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 7,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _smallTag(
-    String label, {
-    required Color background,
-    required Color foreground,
-    IconData? icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 7, color: foreground),
-            const SizedBox(width: 2),
-          ],
-          Text(
-            label,
-            style: TextStyle(
-              color: foreground,
-              fontSize: 6,
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: _ink,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
             ),
           ),
+          const SizedBox(height: 6),
+          Text(
+            description,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: _muted, fontSize: 13, height: 1.45),
+          ),
         ],
-      ),
-    );
-  }
-
-  Widget _squareAction({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    Color foreground = _muted,
-  }) {
-    return SizedBox(
-      width: 23,
-      height: 23,
-      child: IconButton(
-        onPressed: onTap,
-        tooltip: label,
-        padding: EdgeInsets.zero,
-        style: IconButton.styleFrom(
-          backgroundColor: _pale,
-          foregroundColor: foreground,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-        ),
-        icon: Icon(icon, size: 12),
       ),
     );
   }
 
   Widget _otherOptions() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x080F2340),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      decoration: _cardDecoration(),
       child: Column(
         children: [
           _menuRow(
             Icons.bookmark_border_rounded,
             'Tersimpan',
-            'Koleksi karya inovasi yang disimpan',
-            () => _showMessage('Daftar karya tersimpan segera tersedia.'),
+            'Koleksi karya yang kamu simpan',
           ),
           const Divider(height: 1, color: _line),
           _menuRow(
             Icons.auto_awesome_outlined,
             'Minat Saya',
-            'Preferensi bidang & teknologi favorit',
-            () => _showMessage('Pengaturan minat segera tersedia.'),
+            'Preferensi bidang dan teknologi',
           ),
           const Divider(height: 1, color: _line),
           _menuRow(
             Icons.history_rounded,
             'Aktivitas',
-            'Riwayat aktivitas dan interaksi karya',
-            () => _showMessage('Riwayat aktivitas segera tersedia.'),
+            'Riwayat aktivitas dan karya',
           ),
         ],
       ),
     );
   }
 
-  Widget _menuRow(
-    IconData icon,
-    String title,
-    String subtitle,
-    VoidCallback onTap,
-  ) {
+  Widget _menuRow(IconData icon, String title, String subtitle) {
     return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      onTap: () => _showMessage('Fitur $title segera tersedia.'),
+      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(
           children: [
             Container(
-              width: 25,
-              height: 25,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: _pale,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, color: _ink, size: 14),
+              child: Icon(icon, color: _ink, size: 21),
             ),
-            const SizedBox(width: 7),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -536,20 +362,21 @@ class _ProfilePageState extends State<ProfilePage> {
                     title,
                     style: const TextStyle(
                       color: _ink,
-                      fontSize: 8,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                  const SizedBox(height: 3),
                   Text(
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _muted, fontSize: 7),
+                    style: const TextStyle(color: _muted, fontSize: 12),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: _muted, size: 15),
+            const Icon(Icons.chevron_right_rounded, color: _muted, size: 22),
           ],
         ),
       ),
@@ -559,26 +386,43 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _signOutButton() {
     return SizedBox(
       width: double.infinity,
-      height: 38,
+      height: 50,
       child: TextButton.icon(
-        onPressed: _isSigningOut ? null : _signOut,
+        onPressed: _isSigningOut ? null : _leaveProfile,
         icon: _isSigningOut
             ? const SizedBox(
-                width: 13,
-                height: 13,
+                width: 18,
+                height: 18,
                 child: CircularProgressIndicator(strokeWidth: 2, color: _red),
               )
-            : const Icon(Icons.logout_rounded, size: 13),
-        label: const Text(
-          'Keluar',
-          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
-        ),
+            : Icon(
+                _isGuest ? Icons.home_outlined : Icons.logout_rounded,
+                size: 19,
+              ),
+        label: Text(_isGuest ? 'Kembali ke Halaman Awal' : 'Keluar'),
         style: TextButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: _red,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       ),
+    );
+  }
+
+  BoxDecoration _cardDecoration() {
+    return BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x080F2340),
+          blurRadius: 12,
+          offset: Offset(0, 3),
+        ),
+      ],
     );
   }
 }
@@ -592,10 +436,10 @@ class _ProfileStatistic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 34,
+      height: 52,
       decoration: BoxDecoration(
         color: _ProfilePageState._pale,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -604,15 +448,16 @@ class _ProfileStatistic extends StatelessWidget {
             value,
             style: const TextStyle(
               color: _ProfilePageState._ink,
-              fontSize: 9,
+              fontSize: 16,
               fontWeight: FontWeight.w800,
             ),
           ),
+          const SizedBox(height: 2),
           Text(
             label,
             style: const TextStyle(
               color: _ProfilePageState._muted,
-              fontSize: 6,
+              fontSize: 11,
             ),
           ),
         ],

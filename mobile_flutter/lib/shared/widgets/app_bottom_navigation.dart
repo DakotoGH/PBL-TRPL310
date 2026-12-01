@@ -63,17 +63,17 @@ class AppBottomNavigation extends StatelessWidget {
                           'SEGERA',
                           style: TextStyle(
                             color: Color(0xFFE0A000),
-                            fontSize: 6,
+                            fontSize: 8,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                      Icon(icons[index], color: color, size: 18),
+                      Icon(icons[index], color: color, size: 22),
                       const SizedBox(height: 2),
                       Text(
                         labels[index],
                         style: TextStyle(
                           color: color,
-                          fontSize: 8,
+                          fontSize: 11,
                           fontWeight: selected
                               ? FontWeight.w800
                               : FontWeight.w500,

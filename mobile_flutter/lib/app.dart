@@ -22,13 +22,22 @@ class VEduMatchApp extends StatelessWidget {
         fontFamily: 'Arial',
       ),
       routes: {
+        '/welcome': (context) => const WelcomePage(),
         '/login': (context) => const LoginPage(),
         '/register': (context) => const RegisterPage(),
         '/home': (context) => const HomePreviewPage(isGuest: false),
         '/preview': (context) => const HomePreviewPage(isGuest: true),
         '/explore': (context) {
-          final openSearch = ModalRoute.of(context)?.settings.arguments == true;
-          return ExplorePage(openSearch: openSearch);
+          final arguments = ModalRoute.of(context)?.settings.arguments;
+          if (arguments is Map) {
+            return ExplorePage(
+              openSearch: arguments['openSearch'] == true,
+              openFilters: arguments['openFilters'] == true,
+              initialQuery: arguments['query'] as String?,
+              initialTag: arguments['tag'] as String?,
+            );
+          }
+          return ExplorePage(openSearch: arguments == true);
         },
         '/profile': (context) => const ProfilePage(),
       },

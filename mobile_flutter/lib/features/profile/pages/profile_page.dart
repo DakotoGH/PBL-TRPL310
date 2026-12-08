@@ -2,8 +2,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../auth/auth_service.dart';
+import '../../works/data/work_repository.dart';
 import '../../../shared/widgets/app_brand_header.dart';
 import '../../../shared/widgets/app_bottom_navigation.dart';
+import '../../../shared/utils/admin_website_launcher.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -21,12 +23,81 @@ class _ProfilePageState extends State<ProfilePage> {
   static const _line = Color(0xFFE8EBF2);
   static const _gold = Color(0xFFFFB62E);
   static const _red = Color(0xFFD83B3B);
+  static const _adminWebsiteUrl = String.fromEnvironment(
+    'ADMIN_WEB_URL',
+    defaultValue: 'http://127.0.0.1:8000/admin/',
+  );
 
   bool _isSigningOut = false;
+  bool _isAdmin = false;
+  bool _roleLoaded = false;
+  bool _isLoadingRole = false;
+  bool _isProfileEmailVisible = false;
+  String? _roleError;
+  final WorkRepository _worksRepository = WorkRepository();
 
   User? get _user => FirebaseAuth.instance.currentUser;
 
   bool get _isGuest => _user == null || _user!.isAnonymous;
+
+  bool get _hasProfileEmail {
+    final email = _user?.email?.trim();
+    return email != null && email.isNotEmpty;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAccountRole();
+  }
+
+  @override
+  void dispose() {
+    _worksRepository.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadAccountRole() async {
+    if (_isLoadingRole) return;
+    if (_isGuest) {
+      if (mounted) {
+        setState(() {
+          _isAdmin = false;
+          _roleLoaded = true;
+          _roleError = null;
+        });
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _isLoadingRole = true;
+        _roleError = null;
+      });
+    }
+    try {
+      final isAdmin = await _worksRepository.isCurrentUserAdmin();
+      if (mounted) {
+        setState(() {
+          _isAdmin = isAdmin;
+          _roleLoaded = true;
+          _roleError = null;
+        });
+      }
+    } catch (error) {
+      // Keep the profile usable if the API is offline; privileged actions
+      // remain protected and are checked again on the server.
+      if (mounted) {
+        setState(() {
+          _roleLoaded = false;
+          _roleError = error.toString();
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isLoadingRole = false);
+    }
+  }
 
   String get _displayName {
     if (_isGuest) return 'Pengunjung Tamu';
@@ -43,6 +114,21 @@ class _ProfilePageState extends State<ProfilePage> {
   String get _accountDescription {
     if (_isGuest) return 'Jelajahi tanpa akun';
     return _user?.email ?? 'Akun V-EduMatch';
+  }
+
+  String get _maskedProfileEmail {
+    final email = _user?.email?.trim();
+    if (email == null || email.isEmpty) return 'Akun V-EduMatch';
+
+    final separator = email.lastIndexOf('@');
+    if (separator <= 0 || separator == email.length - 1) {
+      final visibleLength = email.length == 1 ? 1 : 2;
+      return '${email.substring(0, visibleLength)}******';
+    }
+
+    final localPart = email.substring(0, separator);
+    final visibleLength = localPart.length == 1 ? 1 : 2;
+    return '${localPart.substring(0, visibleLength)}******${email.substring(separator)}';
   }
 
   void _showMessage(String message) {
@@ -68,6 +154,27 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _openAdminWebsite() async {
+    try {
+      final opened = await openAdminWebsite(() async {
+        final ticket = await _worksRepository.createAdminLoginTicket();
+        return Uri.parse(_adminWebsiteUrl)
+            .replace(fragment: 'ticket=$ticket')
+            .toString();
+      });
+      if (!mounted) return;
+      if (!opened) {
+        _showMessage(
+          'Website Admin tidak bisa dibuka. Periksa alamat ADMIN_WEB_URL.',
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        _showMessage(error.toString().replaceFirst('Exception: ', ''));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -90,9 +197,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         const SizedBox(height: 14),
                         _primaryButton(),
                         const SizedBox(height: 24),
-                        _sectionHeading(),
-                        const SizedBox(height: 10),
-                        _worksEmptyState(),
+                        _viewWorksCard(),
                         const SizedBox(height: 24),
                         const Text(
                           'Lainnya',
@@ -148,23 +253,92 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      _displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: _ink,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: _ink,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        _accountRoleBadge(),
+                      ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      _accountDescription,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: _muted, fontSize: 13),
-                    ),
+                    if (_isGuest || !_hasProfileEmail)
+                      Text(
+                        _accountDescription,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: _muted, fontSize: 13),
+                      )
+                    else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _isProfileEmailVisible
+                                  ? _accountDescription
+                                  : _maskedProfileEmail,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: _muted,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => setState(
+                              () => _isProfileEmailVisible =
+                                  !_isProfileEmailVisible,
+                            ),
+                            tooltip: _isProfileEmailVisible
+                                ? 'Sembunyikan email'
+                                : 'Tampilkan email',
+                            icon: Icon(
+                              _isProfileEmailVisible
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              color: _muted,
+                              size: 19,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (_roleError != null) ...[
+                      const SizedBox(height: 6),
+                      InkWell(
+                        onTap: _loadAccountRole,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Text(
+                            'Role belum tersinkron. Ketuk untuk coba lagi. ${_roleError!}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFF9A6500),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -187,6 +361,47 @@ class _ProfilePageState extends State<ProfilePage> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _accountRoleBadge() {
+    final label = _isGuest
+        ? 'TAMU'
+        : _isAdmin
+        ? 'ADMIN'
+        : _isLoadingRole
+        ? 'CEK...'
+        : _roleError != null
+        ? 'CEK LAGI'
+        : _roleLoaded
+        ? 'PENGGUNA'
+        : 'AKUN';
+    final color = _isAdmin ? const Color(0xFFFFF0D5) : _pale;
+    final foreground = _isAdmin ? const Color(0xFF9A6500) : _muted;
+    return InkWell(
+      onTap: _roleError == null || _isLoadingRole ? null : _loadAccountRole,
+      borderRadius: BorderRadius.circular(20),
+      child: Tooltip(
+        message: _roleError == null
+            ? label
+            : 'Periksa koneksi API dan coba lagi',
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: foreground,
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -236,74 +451,58 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _sectionHeading() {
-    return Row(
-      children: [
-        const Text(
-          'Karya Saya',
-          style: TextStyle(
-            color: _ink,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
+  Widget _viewWorksCard() {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: _openMyWorks,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: _cardDecoration(),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: _pale,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.work_outline_rounded,
+                  color: _ink,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Lihat Karya Saya',
+                      style: TextStyle(
+                        color: _ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Karya unggahanmu yang telah disetujui admin',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: _muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: _muted, size: 22),
+            ],
           ),
         ),
-        const Spacer(),
-        Text(
-          _isGuest ? 'Mode tamu' : 'Virtual Expo',
-          style: const TextStyle(
-            color: Color(0xFF9A6500),
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _worksEmptyState() {
-    final title = _isGuest
-        ? 'Masuk untuk melihat karya pribadi'
-        : 'Karya pribadi belum dapat ditampilkan';
-    final description = _isGuest
-        ? 'Karya dan aktivitas akun akan tersedia setelah kamu masuk.'
-        : 'Data karya belum terhubung dengan identitas akun di database.';
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-      decoration: _cardDecoration(),
-      child: Column(
-        children: [
-          Container(
-            width: 58,
-            height: 58,
-            decoration: const BoxDecoration(
-              color: _pale,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.work_outline_rounded,
-              color: _muted,
-              size: 30,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: _ink,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            description,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: _muted, fontSize: 13, height: 1.45),
-          ),
-        ],
       ),
     );
   }
@@ -318,27 +517,228 @@ class _ProfilePageState extends State<ProfilePage> {
             Icons.bookmark_border_rounded,
             'Tersimpan',
             'Koleksi karya yang kamu simpan',
+            onTap: _openSavedWorks,
           ),
           const Divider(height: 1, color: _line),
           _menuRow(
-            Icons.auto_awesome_outlined,
-            'Minat Saya',
-            'Preferensi bidang dan teknologi',
+            Icons.notifications_none_rounded,
+            'Notifikasi',
+            'Pemberitahuan tentang karya dan akun',
+            onTap: _openNotifications,
           ),
           const Divider(height: 1, color: _line),
           _menuRow(
             Icons.history_rounded,
             'Aktivitas',
             'Riwayat aktivitas dan karya',
+            onTap: _openActivity,
           ),
+          if (_isAdmin) ...[
+            const Divider(height: 1, color: _line),
+            _menuRow(
+              Icons.language_rounded,
+              'Website Admin',
+              'Buka dashboard pengelolaan karya dan booth',
+              onTap: _openAdminWebsite,
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _menuRow(IconData icon, String title, String subtitle) {
+  void _openMyWorks() {
+    if (_isGuest) {
+      _showLoginPrompt(
+        'Masuk untuk melihat karya yang kamu unggah dan disetujui admin.',
+      );
+      return;
+    }
+
+    _showMessage(
+      'Daftar karya pribadimu akan tersedia setelah pengajuan karya diaktifkan.',
+    );
+  }
+
+  void _openSavedWorks() {
+    if (_isGuest) {
+      _showLoginPrompt('Masuk untuk melihat koleksi karya yang kamu simpan.');
+      return;
+    }
+
+    _showMessage('Koleksi karya tersimpan segera tersedia.');
+  }
+
+  void _openActivity() {
+    if (_isGuest) {
+      _showLoginPrompt('Masuk untuk melihat riwayat aktivitas akunmu.');
+      return;
+    }
+
+    _showMessage('Riwayat aktivitas akun segera tersedia.');
+  }
+
+  Future<void> _showLoginPrompt(String description) async {
+    final shouldLogin = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.lock_outline_rounded, color: _navy),
+        title: const Text('Masuk untuk melanjutkan'),
+        content: Text(description),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Nanti'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Masuk'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldLogin == true && mounted) {
+      Navigator.pushNamed(context, '/login');
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    if (_isGuest) {
+      await _showLoginPrompt('Masuk untuk melihat notifikasi karya dan akun.');
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+        ),
+        decoration: const BoxDecoration(
+          color: _page,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD5D9E2),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 17),
+                const Text(
+                  'Notifikasi',
+                  style: TextStyle(
+                    color: _ink,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _worksRepository.fetchNotifications(),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      if (snapshot.hasError) {
+                        return const Center(
+                          child: Text(
+                            'Notifikasi belum bisa dimuat. Coba lagi nanti.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: _muted),
+                          ),
+                        );
+                      }
+                      final notifications = snapshot.data ?? const [];
+                      if (notifications.isEmpty) {
+                        return const Center(
+                          child: Text(
+                            'Belum ada notifikasi.',
+                            style: TextStyle(color: _muted),
+                          ),
+                        );
+                      }
+                      return ListView.separated(
+                        itemCount: notifications.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 9),
+                        itemBuilder: (context, index) {
+                          final notification = notifications[index];
+                          final date = notification['created_at']?.toString();
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: _cardDecoration(),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  notification['title']?.toString() ??
+                                      'Notifikasi',
+                                  style: const TextStyle(
+                                    color: _ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  notification['message']?.toString() ?? '',
+                                  style: const TextStyle(
+                                    color: _muted,
+                                    fontSize: 13,
+                                    height: 1.4,
+                                  ),
+                                ),
+                                if (date != null && date.isNotEmpty) ...[
+                                  const SizedBox(height: 7),
+                                  Text(
+                                    date,
+                                    style: const TextStyle(
+                                      color: _muted,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _menuRow(
+    IconData icon,
+    String title,
+    String subtitle, {
+    bool enabled = true,
+    VoidCallback? onTap,
+  }) {
     return InkWell(
-      onTap: () => _showMessage('Fitur $title segera tersedia.'),
+      onTap: enabled
+          ? (onTap ?? () => _showMessage('Fitur $title segera tersedia.'))
+          : null,
       borderRadius: BorderRadius.circular(10),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
@@ -351,7 +751,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 color: _pale,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, color: _ink, size: 21),
+              child: Icon(icon, color: enabled ? _ink : _muted, size: 21),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -360,8 +760,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      color: _ink,
+                    style: TextStyle(
+                      color: enabled ? _ink : _muted,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
@@ -376,7 +776,13 @@ class _ProfilePageState extends State<ProfilePage> {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: _muted, size: 22),
+            Icon(
+              enabled
+                  ? Icons.chevron_right_rounded
+                  : Icons.lock_outline_rounded,
+              color: _muted,
+              size: enabled ? 22 : 17,
+            ),
           ],
         ),
       ),

@@ -50,9 +50,7 @@ class WorkDetailData {
               .toList()
         : <String>[];
     final rawYear = json['year'];
-    final parsedYear = rawYear is int
-        ? rawYear
-        : int.tryParse('$rawYear') ?? 0;
+    final parsedYear = rawYear is int ? rawYear : int.tryParse('$rawYear') ?? 0;
 
     return WorkDetailData(
       id: (json['id'] ?? '').toString(),
@@ -129,6 +127,11 @@ String? _resolveAssetUrl(dynamic value, Uri apiBaseUri) {
 class WorkDetailResult {
   final bool isSaved;
   final bool isLiked;
+  final bool isDeleted;
 
-  const WorkDetailResult({required this.isSaved, required this.isLiked});
+  const WorkDetailResult({
+    required this.isSaved,
+    required this.isLiked,
+    this.isDeleted = false,
+  });
 }

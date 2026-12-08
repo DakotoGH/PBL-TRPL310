@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#141d32" />
+    <title>Admin | V-EduMatch</title>
+    <script>if (window.opener) window.opener = null;</script>
+    <link rel="stylesheet" href="/admin/admin.css?v=5" />
+  </head>
+  <body>
+    <main id="login-view" class="login-shell">
+      <section class="login-card">
+        <div class="brand-mark" aria-hidden="true">V</div>
+        <p class="eyebrow">V-EDUMATCH · VIRTUAL EXPO</p>
+        <h1>Masuk ke Admin</h1>
+        <p class="muted">Masuk untuk mengelola karya dan booth V-EduMatch.</p>
+        <form id="login-form">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="username" placeholder="admin@email.com" required />
+          <label for="password">Kata sandi</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required />
+          <p id="login-error" class="form-error" role="alert"></p>
+          <button class="button primary full" type="submit">Masuk sebagai Admin</button>
+        </form>
+        <p class="login-note">Gunakan akun V-EduMatch untuk melanjutkan.</p>
+      </section>
+    </main>
+
+    <div id="app-view" class="app-shell" hidden>
+      <aside class="sidebar">
+        <a class="brand" href="#dashboard" aria-label="V-EduMatch Admin">
+          <span class="brand-mark small" aria-hidden="true">V</span>
+          <span><strong>V-EduMatch</strong><small>ADMIN EXPO</small></span>
+        </a>
+        <div class="nav-label">MENU UTAMA</div>
+        <nav class="side-nav" aria-label="Navigasi admin">
+          <button class="nav-item active" data-view="dashboard"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg></span>Dashboard</button>
+          <button class="nav-item" data-view="works"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 16h6"/></svg></span>Kelola Karya <b id="pending-nav-count" class="nav-count" hidden aria-label="Ada karya menunggu ditinjau"></b></button>
+          <button class="nav-item" data-view="booths"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5h17M5.5 20.5V7.5l6.5-4 6.5 4v13"/><path d="M9 20.5v-6h6v6M9.5 9.5h.01M14.5 9.5h.01"/></svg></span>Kelola Booth</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="user-mini">
+            <span class="avatar" id="admin-avatar">A</span>
+            <span class="user-mini-copy">
+              <strong id="admin-name-side">Admin</strong>
+              <small id="admin-email-side" hidden></small>
+            </span>
+            <button id="admin-email-toggle" class="identity-toggle" type="button" aria-label="Tampilkan email admin" aria-controls="admin-email-side" aria-pressed="false" title="Tampilkan email admin">
+              <svg class="eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+              <svg class="eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A10.8 10.8 0 0 1 12 6c6.1 0 9.5 6 9.5 6a15.7 15.7 0 0 1-3.1 3.5M6.2 6.2C3.8 7.8 2.5 12 2.5 12s3.4 6 9.5 6c.8 0 1.6-.1 2.3-.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
+          </div>
+          <button id="logout-button" class="logout-button">↪ Keluar</button>
+        </div>
+      </aside>
+
+      <main class="content">
+        <header class="topbar">
+          <div class="mobile-brand"><span class="brand-mark small" aria-hidden="true">V</span><strong>V-EduMatch Admin</strong></div>
+          <div class="crumb"><span>Admin</span><span>/</span><strong id="page-crumb">Dashboard</strong></div>
+          <div class="top-actions"><span class="admin-chip">ADMIN</span><button id="refresh-button" class="icon-button" aria-label="Muat ulang data" title="Muat ulang">↻</button></div>
+        </header>
+
+        <section id="dashboard-page" class="page active-page">
+          <div class="page-heading"><div><p class="eyebrow">PANEL ADMINISTRATOR</p><h1>Dashboard</h1><p class="muted">Pantau karya mahasiswa dan kapasitas booth dalam satu tempat.</p></div><button class="button secondary" data-go="works">Lihat antrean <span>→</span></button></div>
+          <div id="dashboard-error" class="notice error-notice" hidden></div>
+          <div class="stats-grid">
+            <article class="stat-card"><span class="stat-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 16h6"/></svg></span><span class="stat-label">Total Karya</span><strong id="stat-total">—</strong><small>Seluruh karya di sistem</small></article>
+            <article class="stat-card"><span class="stat-icon gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></span><span class="stat-label">Perlu Ditinjau</span><strong id="stat-pending">—</strong><small>Menunggu persetujuan admin</small></article>
+            <article class="stat-card"><span class="stat-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.3 2.4 4.8-5"/></svg></span><span class="stat-label">Disetujui</span><strong id="stat-approved">—</strong><small>Tampil di aplikasi</small></article>
+            <article class="stat-card"><span class="stat-icon violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20.5h16M6 20.5V8l6-4 6 4v12.5"/><path d="M10 20.5v-6h4v6M9 10h.01M15 10h.01"/></svg></span><span class="stat-label">Slot Booth Terpakai</span><strong id="stat-booths">—</strong><small id="stat-booths-caption">Belum ada booth dibuat</small></article>
+          </div>
+          <section class="panel section-panel">
+            <div class="section-title"><div><h2>Kapasitas Booth</h2><p id="dashboard-booths-caption" class="muted">Memuat data booth…</p></div><button class="text-button" data-go="booths">Lihat semua booth →</button></div>
+            <div id="dashboard-booths" class="booth-grid compact-grid"><div class="loading">Memuat daftar program studi…</div></div>
+          </section>
+          <section class="panel section-panel">
+            <div class="section-title"><div><h2>Karya Terbaru</h2><p class="muted">Karya terbaru yang masuk ke sistem.</p></div><button class="text-button" data-go="works">Kelola karya →</button></div>
+            <div id="recent-works" class="recent-list"></div>
+          </section>
+        </section>
+
+        <section id="works-page" class="page">
+          <div class="page-heading"><div><p class="eyebrow">PENGELOLAAN KONTEN</p><h1>Kelola Karya</h1><p class="muted">Tinjau karya, setujui sekaligus tempatkan ke booth, atau hapus dengan alasan.</p></div></div>
+          <div class="works-toolbar panel">
+            <div class="filter-tabs" role="tablist" aria-label="Filter status karya">
+              <button class="filter-tab active" data-filter="pending">Perlu Ditinjau <span id="pending-tab-count">0</span></button>
+              <button class="filter-tab" data-filter="approved">Disetujui</button>
+              <button class="filter-tab" data-filter="all">Semua Karya</button>
+            </div>
+            <label class="search-box"><span>⌕</span><input id="work-search" type="search" placeholder="Cari judul atau program studi" /></label>
+          </div>
+          <div id="works-message" class="notice" hidden></div>
+          <div id="works-list" class="works-list"></div>
+        </section>
+
+        <section id="booths-page" class="page">
+          <div class="page-heading"><div><p class="eyebrow">PENEMPATAN KARYA</p><h1>Kelola Booth</h1><p class="muted">Buat booth per program studi, lalu pilih ruangnya saat menyetujui karya.</p></div></div>
+          <div class="notice info-notice"><strong>Persiapan ruang 3D</strong><span>Setiap booth menampung maksimal 16 karya. Nomor ruang dibuat berurutan per program studi.</span></div>
+          <div id="booths-list" class="booth-grid"></div>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="booth-confirm-dialog" class="dialog-card">
+      <form id="booth-confirm-form" method="dialog">
+        <div class="dialog-icon danger" aria-hidden="true">?</div>
+        <h2 id="booth-confirm-title">Konfirmasi booth</h2>
+        <p id="booth-confirm-message" class="muted"></p>
+        <div id="booth-confirm-warning" class="notice booth-confirm-warning" role="status" hidden></div>
+        <div class="dialog-actions"><button id="cancel-booth-confirm" class="button secondary" type="button">Batal</button><button id="confirm-booth-action" class="button primary" type="submit">Konfirmasi</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="delete-dialog" class="dialog-card">
+      <form id="delete-form" method="dialog">
+        <div class="dialog-icon danger">!</div>
+        <h2>Hapus karya ini?</h2>
+        <p class="muted">Karya akan dihapus dari aplikasi dan booth. Slotnya tersedia kembali, dan pemilik menerima alasan penghapusan.</p>
+        <label for="delete-reason">Alasan penghapusan <span class="required">*</span></label>
+        <textarea id="delete-reason" rows="4" maxlength="1000" placeholder="Jelaskan alasan secara singkat dan jelas" required></textarea>
+        <div class="dialog-actions"><button id="cancel-delete" class="button secondary" type="button">Batal</button><button id="confirm-delete" class="button danger-button" type="submit">Hapus Karya</button></div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="/admin/admin.js?v=5" defer></script>
+  </body>
+</html>

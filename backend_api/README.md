@@ -15,8 +15,28 @@ password database. Endpoint `GET /api/works` hanya membaca karya berstatus
    Ini memberi akun `vex_catalog` hak `SELECT` hanya pada view publik tersebut.
 4. Jalankan `database/grant_user_tag_history.sql` di phpMyAdmin sebagai admin.
    Script itu mengatur presisi waktu riwayat dan memberi API akses terbatas ke
-   tabel `user_tag_history`; akun API tetap tidak dapat mengubah data karya.
-5. Buka `backend_api/config.local.php` dan isi password akun `vex_catalog` serta
+   tabel `user_tag_history`. Hak hapus karya dan notifikasi diberikan terpisah
+   oleh script pada langkah berikutnya.
+5. Untuk menampilkan role akun dan fitur hapus karya Admin dari aplikasi,
+   jalankan `database/grant_mobile_admin_actions.sql` sebagai admin MySQL.
+   Script ini memberi API hak baca role, hapus karya, dan membuat notifikasi.
+   Endpoint tetap memverifikasi token Firebase dan role `admin` sebelum
+   menghapus karya. Pastikan relasi anak pada tabel `works` memakai
+   `ON DELETE CASCADE` agar relasi karya ikut dibersihkan.
+6. Jalankan `database/admin_website_booths.sql` sebagai admin MySQL. Website
+   menyediakan tujuh program studi; booth tiap program dibuat admin melalui
+   website, masing-masing berkapasitas 16 karya. Script menyiapkan tabel booth,
+   tabel penempatan, tiket login sekali pakai, dan
+   sesi admin web. Script juga memberi hak API untuk membaca antrean, membuat
+   booth, menyetujui dan menghapus karya, serta mengirim notifikasi alasannya.
+   Jika setup booth versi lama sudah dijalankan, jalankan ulang file terbaru ini
+   untuk mengizinkan beberapa booth per program studi. Booth contoh lama yang
+   belum dipakai akan dibersihkan; booth yang sudah memiliki karya tetap disimpan.
+   Saat menyetujui karya, admin memilih booth program studi yang sesuai secara
+   manual. Booth kosong dapat dihapus dari website; booth yang masih berisi
+   karya harus dikosongkan dahulu agar karya tidak ikut terhapus. Karya yang
+   dihapus mengosongkan slotnya.
+7. Buka `backend_api/config.local.php` dan isi password akun `vex_catalog` serta
    `firebase_web_api_key` dari bagian `FirebaseOptions.web` di
    `mobile_flutter/lib/firebase_options.dart`.
    File lokal tersebut sudah dikecualikan dari Git. Jangan memasukkan password
@@ -46,6 +66,26 @@ Biarkan terminal itu tetap terbuka. Endpoint bisa dibuka di Edge pada:
 ```text
 http://127.0.0.1:8000/api/works
 ```
+
+Website Admin tersedia di `http://127.0.0.1:8000/admin/`. Masuk dengan akun
+Firebase yang role-nya `admin` pada tabel `users`. Website memverifikasi role
+lagi di setiap endpoint. Jika dibuka dari Profil admin, aplikasi memakai tiket
+sekali pakai yang berlaku 60 detik; tiket tidak berisi password atau token
+Firebase. Login langsung di website tetap tersedia sebagai jalur cadangan.
+
+Tombol **Website Admin** pada Profil admin membuka alamat tersebut. Untuk
+Flutter Web di komputer, alamat lokal bawaan sudah sesuai. Untuk membuka dari
+ponsel di jaringan Wi-Fi yang sama, jalankan PHP dengan bind `0.0.0.0` seperti
+perintah Android di bawah, lalu jalankan aplikasi dengan alamat IPv4 komputer:
+
+```powershell
+flutter run -d <perangkat> --dart-define=API_BASE_URL=http://192.168.1.20:8000 --dart-define=ADMIN_WEB_URL=http://192.168.1.20:8000/admin/
+```
+
+Ganti `192.168.1.20` dengan IPv4 komputer yang menjalankan PHP. Website Admin
+versi awal ini menangani antrean karya, persetujuan, penghapusan dengan alasan,
+dan penempatan booth. Penempatan booth tersimpan sekarang; pratinjau 3D belum
+termasuk di tahap ini.
 
 Jalankan aplikasi Flutter di terminal kedua:
 

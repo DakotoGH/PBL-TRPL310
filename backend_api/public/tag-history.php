@@ -7,64 +7,13 @@ header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Accept, Content-Type, Authorization');
 header('Cache-Control: no-store, max-age=0');
 header('Content-Type: application/json; charset=utf-8');
+require_once dirname(__DIR__) . '/lib/auth_helpers.php';
 
 function respond(int $status, array $body): void
 {
     http_response_code($status);
     echo json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
-}
-
-function getFirebaseUid(array $config): string
-{
-    $apiKey = trim((string) ($config['firebase_web_api_key'] ?? ''));
-    if ($apiKey === '') {
-        respond(503, ['error' => ['message' => 'API Firebase belum dikonfigurasi.']]);
-    }
-
-    $authorization = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? '');
-    if (!preg_match('/^Bearer\s+(\S+)$/i', trim($authorization), $matches)) {
-        respond(401, ['error' => ['message' => 'Silakan masuk untuk menyimpan tag.']]);
-    }
-    if (!function_exists('curl_init')) {
-        respond(503, ['error' => ['message' => 'Verifikasi sesi Firebase belum tersedia.']]);
-    }
-
-    $url = 'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='
-        . rawurlencode($apiKey);
-    $curl = curl_init($url);
-    curl_setopt_array($curl, [
-        CURLOPT_POST => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode(['idToken' => $matches[1]]),
-        CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT => 10,
-    ]);
-    $responseBody = curl_exec($curl);
-    $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-    $curlError = curl_errno($curl);
-    curl_close($curl);
-
-    if ($responseBody === false || $curlError !== 0) {
-        respond(503, ['error' => ['message' => 'Sesi Firebase belum bisa diverifikasi.']]);
-    }
-    $response = json_decode($responseBody, true);
-    $user = $response['users'][0] ?? null;
-    $uid = is_array($user) ? ($user['localId'] ?? null) : null;
-    $providers = is_array($user) ? ($user['providerUserInfo'] ?? []) : [];
-    if (
-        $status !== 200
-        || !is_string($uid)
-        || $uid === ''
-        || !is_array($providers)
-        || $providers === []
-        || ($user['disabled'] ?? false) === true
-    ) {
-        respond(401, ['error' => ['message' => 'Sesi login tidak valid. Silakan masuk kembali.']]);
-    }
-
-    return $uid;
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
@@ -84,7 +33,7 @@ if (!is_file($configPath)) {
 }
 
 $config = require $configPath;
-$firebaseUid = getFirebaseUid($config);
+$firebaseUid = apiFirebaseUid($config);
 $allowedTags = [
     'Aplikasi Web', 'Aplikasi Mobile', 'Sistem Skala Industri',
     'Kecerdasan Buatan', 'Rekayasa Data', 'Komputasi Awan', 'Flutter', 'Laravel',

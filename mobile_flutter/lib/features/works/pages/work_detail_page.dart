@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/work_repository.dart';
 import '../models/work_detail_data.dart';
 
 class WorkDetailPage extends StatefulWidget {
@@ -25,15 +26,35 @@ class _WorkDetailPageState extends State<WorkDetailPage> {
   static const _pale = Color(0xFFEFF3FF);
   static const _line = Color(0xFFE5EAF4);
   static const _gold = Color(0xFFFFB62E);
+  static const _red = Color(0xFFD83B3B);
 
   late bool _isSaved;
   late bool _isLiked;
+  final WorkRepository _repository = WorkRepository();
+  bool _isAdmin = false;
+  bool _isDeleting = false;
 
   @override
   void initState() {
     super.initState();
     _isSaved = widget.isSaved;
     _isLiked = widget.isLiked;
+    _loadAdminRole();
+  }
+
+  @override
+  void dispose() {
+    _repository.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadAdminRole() async {
+    try {
+      final isAdmin = await _repository.isCurrentUserAdmin();
+      if (mounted) setState(() => _isAdmin = isAdmin);
+    } catch (_) {
+      // Admin controls stay hidden if account status cannot be verified.
+    }
   }
 
   void _showMessage(String message) {
@@ -76,6 +97,11 @@ class _WorkDetailPageState extends State<WorkDetailPage> {
                         _poster(),
                         const SizedBox(height: 9),
                         _workInfo(),
+                        if (_isAdmin &&
+                            int.tryParse(widget.work.id) != null) ...[
+                          const SizedBox(height: 9),
+                          _adminDeleteAction(),
+                        ],
                         const SizedBox(height: 9),
                         _description(),
                         const SizedBox(height: 9),
@@ -282,6 +308,106 @@ class _WorkDetailPageState extends State<WorkDetailPage> {
         ],
       ),
     );
+  }
+
+  Widget _adminDeleteAction() {
+    return SizedBox(
+      width: double.infinity,
+      height: 42,
+      child: OutlinedButton.icon(
+        onPressed: _isDeleting ? null : _confirmDelete,
+        icon: _isDeleting
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.delete_outline_rounded, size: 17),
+        label: Text(_isDeleting ? 'Menghapus karya...' : 'Hapus Karya (Admin)'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: _red,
+          backgroundColor: Colors.white,
+          side: const BorderSide(color: Color(0xFFF1C6C6)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete() async {
+    final controller = TextEditingController();
+    String? validationMessage;
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Hapus karya secara permanen?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Pemilik karya akan menerima notifikasi berisi alasan penghapusan.',
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: 'Alasan wajib',
+                  hintText: 'Contoh: Konten tidak sesuai ketentuan.',
+                  errorText: validationMessage,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: _red),
+              onPressed: () {
+                final value = controller.text.trim();
+                if (value.isEmpty) {
+                  setDialogState(
+                    () => validationMessage = 'Alasan harus diisi.',
+                  );
+                  return;
+                }
+                Navigator.pop(dialogContext, value);
+              },
+              child: const Text('Hapus permanen'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (reason == null || !mounted) return;
+
+    setState(() => _isDeleting = true);
+    try {
+      await _repository.deleteWork(id: widget.work.id, reason: reason);
+      if (!mounted) return;
+      Navigator.pop(
+        context,
+        WorkDetailResult(isSaved: _isSaved, isLiked: _isLiked, isDeleted: true),
+      );
+    } on WorkRepositoryException catch (error) {
+      if (mounted) _showMessage(error.message);
+    } catch (_) {
+      if (mounted) _showMessage('Karya gagal dihapus. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _isDeleting = false);
+    }
   }
 
   Widget _videoPreview() {

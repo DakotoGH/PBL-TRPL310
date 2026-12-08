@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../../shared/constants/study_programs.dart';
 import '../auth_service.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -15,14 +16,6 @@ class _RegisterPageState extends State<RegisterPage> {
   static const _navy = Color(0xFF102039);
   static const _secondaryText = Color(0xFF41516B);
   static const _fieldBackground = Color(0xFFEEF3FF);
-
-  static const _programOptions = [
-    'Teknologi Rekayasa Perangkat Lunak',
-    'Teknik Informatika',
-    'Sistem Informasi',
-    'Desain Komunikasi Visual',
-    'Lainnya',
-  ];
 
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
@@ -236,7 +229,7 @@ class _RegisterPageState extends State<RegisterPage> {
                               'Pilih Program Studi',
                               Icons.school_outlined,
                             ),
-                            items: _programOptions
+                            items: studyPrograms
                                 .map(
                                   (program) => DropdownMenuItem<String>(
                                     value: program,

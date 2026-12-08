@@ -32,6 +32,7 @@ class _HomePreviewPageState extends State<HomePreviewPage> {
   Timer? _refreshTimer;
   bool _isLoading = true;
   bool _isRefreshing = false;
+  int _loadRequestSequence = 0;
   String? _loadError;
   String? _historyUid;
   List<String> _recentTags = [];
@@ -77,8 +78,9 @@ class _HomePreviewPageState extends State<HomePreviewPage> {
   String _workKey(WorkDetailData work) =>
       work.id.isEmpty ? work.title : work.id;
 
-  Future<void> _loadWorks({bool announce = false}) async {
-    if (!mounted || _isRefreshing) return;
+  Future<void> _loadWorks({bool announce = false, bool force = false}) async {
+    if (!mounted || (_isRefreshing && !force)) return;
+    final requestSequence = ++_loadRequestSequence;
     setState(() {
       _isRefreshing = true;
       if (_works.isEmpty) _isLoading = true;
@@ -86,7 +88,7 @@ class _HomePreviewPageState extends State<HomePreviewPage> {
 
     try {
       final works = await _worksRepository.fetchApprovedWorks();
-      if (!mounted) return;
+      if (!mounted || requestSequence != _loadRequestSequence) return;
       setState(() {
         _works
           ..clear()
@@ -95,11 +97,11 @@ class _HomePreviewPageState extends State<HomePreviewPage> {
       });
       if (announce) _message('Beranda diperbarui dari database.');
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestSequence != _loadRequestSequence) return;
       setState(() => _loadError = error.toString());
       if (announce) _message('Belum bisa memuat karya. Periksa server API.');
     } finally {
-      if (mounted) {
+      if (mounted && requestSequence == _loadRequestSequence) {
         setState(() {
           _isLoading = false;
           _isRefreshing = false;
@@ -152,6 +154,10 @@ class _HomePreviewPageState extends State<HomePreviewPage> {
       ),
     );
     if (!mounted || result == null) return;
+    if (result.isDeleted) {
+      await _loadWorks(force: true);
+      return;
+    }
     setState(() {
       if (result.isSaved) {
         _savedWorks.add(_workKey(work));

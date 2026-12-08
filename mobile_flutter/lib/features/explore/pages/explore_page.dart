@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../../shared/constants/study_programs.dart';
 import '../../../shared/widgets/app_brand_header.dart';
 import '../../../shared/widgets/app_bottom_navigation.dart';
 import '../../../shared/widgets/quick_tag_strip.dart';
@@ -32,7 +33,6 @@ class _ExplorePageState extends State<ExplorePage> {
   static const _ink = Color(0xFF17243A);
   static const _muted = Color(0xFF68768C);
   static const _page = Color(0xFFF7F8FC);
-  static const _pale = Color(0xFFE8EFFF);
 
   final _search = TextEditingController();
   final _focus = FocusNode();
@@ -251,6 +251,10 @@ class _ExplorePageState extends State<ExplorePage> {
       ),
     );
     if (!mounted || result == null) return;
+    if (result.isDeleted) {
+      await _loadWorks();
+      return;
+    }
     setState(() {
       if (result.isSaved) {
         _saved.add(_workKey(work));
@@ -580,16 +584,6 @@ class _ExploreFilterDialogState extends State<_ExploreFilterDialog> {
   static const _pale = Color(0xFFE8EFFF);
   static const _line = Color(0xFFE1E7F0);
 
-  static const _programs = [
-    'Teknologi Rekayasa Perangkat Lunak',
-    'Teknik Informatika',
-    'Teknologi Rekayasa Multimedia',
-    'Rekayasa Keamanan Siber',
-    'Animasi',
-    'Teknologi Permainan',
-    'Teknologi Geomatika',
-  ];
-
   static const _allTags = [
     'Aplikasi Web',
     'Aplikasi Mobile',
@@ -799,7 +793,7 @@ class _ExploreFilterDialogState extends State<_ExploreFilterDialog> {
       title: 'PROGRAM STUDI',
       trailing: 'Opsional',
       child: Column(
-        children: _programs.map((program) {
+        children: studyPrograms.map((program) {
           final selected = _studyProgram == program;
           return Padding(
             padding: const EdgeInsets.only(bottom: 6),
